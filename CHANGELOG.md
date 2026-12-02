@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Removed
+
+- The `convert` extra (`paddlepaddle`). All the `scripts/convert_paddle_*.py` converters now read
+  `.pdparams` files without Paddle, through one shared reader that only accepts numpy arrays. All five
+  published conversions were re-run with it and give the weights the models load.
+
 ## [0.5.0] - 2026-12-02
 
 Page orientation, compared with docTR and Tesseract, and image decoding that no longer depends on
