@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-02
+
+Page orientation, compared with docTR and Tesseract, and image decoding that no longer depends on
+`torchvision.io`. On the 4999 DocLayNet test pages fed in all four orientations, at the same 0.25% budget
+of upright pages wrongly turned (chosen on validation):
+
+| Tool | Right angle (no threshold) | Turned pages set upright | CPU, one core |
+| --- | --- | --- | --- |
+| torchocr `PPLCNet_x1_0_Weights.PPOCR_DOC_ORIENTATION` | **98.5%** | **97.8%** | **14 ms** |
+| docTR 1.1 | 90.8% | 31.2% | 32 ms |
+| Tesseract 5.3.4 OSD (2x upscale) | 90.0% | 45.3% | 890 ms |
+
+OCR benchmarks are unchanged (ICDAR-2015 0.665, Total-Text 0.585, FUNSD 0.722 end to end).
+
 ### Added
 - Page orientation: `torchocr.PageOrientation` predicts whether a page is turned 0, 90, 180 or 270
   degrees and sets it upright; `OCRPipeline(orientation=...)` and
@@ -263,7 +277,10 @@ training split. Nothing was selected on the test set.
 - Weight Hub for downloading pre-trained weights (with fallback to random init).
 - Production inference CLI (`scripts/infer.py`) and demos.
 
-[Unreleased]: https://github.com/BryanBradfo/torchOCR/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/BryanBradfo/torchOCR/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/BryanBradfo/torchOCR/compare/v0.4.1...v0.5.0
+[0.4.1]: https://github.com/BryanBradfo/torchOCR/compare/v0.4.0...v0.4.1
+[0.4.0]: https://github.com/BryanBradfo/torchOCR/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/BryanBradfo/torchOCR/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/BryanBradfo/torchOCR/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/BryanBradfo/torchOCR/releases/tag/v0.1.0
