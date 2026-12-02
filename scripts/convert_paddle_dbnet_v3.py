@@ -12,7 +12,6 @@ checkpoints and ``student.pdparams`` have no prefix. We auto-detect which
 form we're given.
 
 Usage:
-    pip install torchocr[convert]
     python scripts/convert_paddle_dbnet_v3.py \\
         --paddle-weights /path/to/ch_PP-OCRv3_det_distill_train/best_accuracy.pdparams \\
         --output /tmp/dbnet_mobilenet_v3_large_05.pth
@@ -27,13 +26,12 @@ import argparse
 import re
 import sys
 from pathlib import Path
-from typing import Any
 
 import torch
+from _pdparams import load_paddle_state
 
 from torchocr.models import DBNet
 from torchocr.models.hub import zero_subnormals_
-
 
 # ---------------------------------------------------------------------------
 # Parameter-name mapping
@@ -111,26 +109,6 @@ def paddle_name_for(
     if distill_prefix:
         name = distill_prefix + name
     return name
-
-
-# ---------------------------------------------------------------------------
-# Paddle weight loading
-# ---------------------------------------------------------------------------
-
-
-def load_paddle_state(weights_path: Path) -> dict[str, Any]:
-    """Load a ``.pdparams`` Paddle checkpoint (Paddle >= 2.5)."""
-    try:
-        import paddle  # type: ignore[import-not-found]
-    except ImportError as exc:
-        sys.exit(
-            "ERROR: paddlepaddle is required to read .pdparams files. "
-            "Install conversion extras: pip install torchocr[convert]\n"
-            f"  ({type(exc).__name__}: {exc})"
-        )
-    if not weights_path.is_file():
-        sys.exit(f"ERROR: {weights_path} does not exist.")
-    return paddle.load(str(weights_path))
 
 
 # ---------------------------------------------------------------------------

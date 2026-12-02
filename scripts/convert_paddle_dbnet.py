@@ -1,7 +1,6 @@
 """Convert a PaddleOCR DBNet (.pdparams) checkpoint to a torchocr .pth.
 
-This is a *build-time* utility, intentionally outside ``src/torchocr/``
-because it needs ``paddlepaddle`` to read ``.pdparams`` files. End
+This is a *build-time* utility, intentionally outside ``src/torchocr/``. End
 users running torchocr at inference time should never invoke this.
 
 Conversion targets PP-OCRv2 English-style DBNet checkpoints whose
@@ -12,9 +11,8 @@ The naming conventions of the underlying layers were chosen in
 short and mechanical.
 
 Usage:
-    pip install torchocr[convert]
     python scripts/convert_paddle_dbnet.py \\
-        --paddle-weights /path/to/en_PP-OCRv2_det_infer/inference \\
+        --paddle-weights /path/to/ch_ppocr_server_v2.0_det_train/best_accuracy.pdparams \\
         --output /tmp/dbnet_resnet18_vd.pth
 
 Conversion recipes derived from PaddleOCR2Pytorch (Apache-2.0); see
@@ -27,13 +25,12 @@ import argparse
 import re
 import sys
 from pathlib import Path
-from typing import Any
 
 import torch
+from _pdparams import load_paddle_state
 
 from torchocr.models import DBNet
 from torchocr.models.hub import zero_subnormals_
-
 
 # ---------------------------------------------------------------------------
 # Parameter-name mapping
@@ -101,30 +98,6 @@ def paddle_name_for(torch_name: str, stage_format: StageFormat = "prefixed") -> 
     else:
         raise ValueError(f"Unknown stage_format {stage_format!r}; expected 'flat' or 'prefixed'.")
     return name
-
-
-# ---------------------------------------------------------------------------
-# Paddle weight loading
-# ---------------------------------------------------------------------------
-
-
-def load_paddle_state(weights_path: Path) -> dict[str, Any]:
-    """Load a ``.pdparams`` (or ``best_accuracy``) Paddle checkpoint (Paddle >= 2.5)."""
-    try:
-        import paddle  # type: ignore[import-not-found]
-    except ImportError as exc:
-        sys.exit(
-            "ERROR: paddlepaddle is required to read .pdparams files. "
-            "Install conversion extras: pip install torchocr[convert]\n"
-            f"  ({type(exc).__name__}: {exc})"
-        )
-
-    # No Paddle 1.x ``fluid.load_dygraph`` fallback: ``paddle.fluid`` is gone
-    # since Paddle 2.6, and catching here only hid the real error (e.g. a
-    # wrong path surfaced as "No module named 'paddle.fluid'").
-    if not weights_path.is_file():
-        sys.exit(f"ERROR: {weights_path} does not exist.")
-    return paddle.load(str(weights_path))
 
 
 # ---------------------------------------------------------------------------
@@ -205,7 +178,7 @@ def main() -> None:
         "--paddle-weights",
         type=Path,
         required=True,
-        help="Path prefix to the .pdparams file (e.g. .../inference, no extension).",
+        help="Path to the Paddle .pdparams file.",
     )
     parser.add_argument(
         "--output",

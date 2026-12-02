@@ -19,38 +19,14 @@ from __future__ import annotations
 
 import argparse
 import hashlib
-import pickle
 from pathlib import Path
 
 import numpy as np
 import torch
+from _pdparams import load_paddle_state
 
 from torchocr.models.hub import zero_subnormals_
 from torchocr.models.orientation import PPLCNet
-
-
-# The only globals a .pdparams pickle references.
-_ALLOWED_GLOBALS = {
-    ("numpy.core.multiarray", "_reconstruct"),
-    ("numpy._core.multiarray", "_reconstruct"),
-    ("numpy", "ndarray"),
-    ("numpy", "dtype"),
-}
-
-
-class _NumpyOnlyUnpickler(pickle.Unpickler):
-    def find_class(self, module: str, name: str) -> object:
-        if (module, name) not in _ALLOWED_GLOBALS:
-            raise pickle.UnpicklingError(f"Refusing to load {module}.{name} from a .pdparams file.")
-        return super().find_class(module, name)
-
-
-def load_paddle_state(weights_path: Path) -> dict[str, np.ndarray]:
-    """The arrays of a ``.pdparams`` checkpoint, keyed by Paddle parameter name."""
-    with open(weights_path, "rb") as f:
-        state = _NumpyOnlyUnpickler(f).load()
-    # Paddle also stores a name-mapping dict ("StructuredToParameterName@@"); keep arrays only.
-    return {k: v for k, v in state.items() if isinstance(v, np.ndarray)}
 
 
 def remap(paddle_state: dict[str, np.ndarray]) -> dict[str, torch.Tensor]:

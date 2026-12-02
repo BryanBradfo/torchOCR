@@ -42,9 +42,6 @@ docs = [
     "pydata-sphinx-theme>=0.16",
     "matplotlib",
 ]
-convert = [
-    "paddlepaddle>=2.5",
-]
 
 [tool.setuptools]
 package-dir = {"" = "src"}

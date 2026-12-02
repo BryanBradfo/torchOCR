@@ -11,7 +11,6 @@ The naming inside ``src/torchocr/models/recognition.py`` and
 remap below is short and mechanical.
 
 Usage:
-    pip install torchocr[convert]
     python scripts/convert_paddle_crnn.py \\
         --paddle-weights /path/to/ch_ppocr_server_v2.0_rec_train/best_accuracy.pdparams \\
         --output /tmp/crnn_resnet34_vd.pth
@@ -26,13 +25,12 @@ import argparse
 import re
 import sys
 from pathlib import Path
-from typing import Any
 
 import torch
+from _pdparams import load_paddle_state
 
 from torchocr.models import CRNN
 from torchocr.models.hub import zero_subnormals_
-
 
 # ---------------------------------------------------------------------------
 # Parameter-name mapping
@@ -88,26 +86,6 @@ def paddle_name_for(torch_name: str, stage_format: StageFormat = "prefixed") -> 
     else:
         raise ValueError(f"Unknown stage_format {stage_format!r}; expected 'flat' or 'prefixed'.")
     return name
-
-
-# ---------------------------------------------------------------------------
-# Paddle weight loading
-# ---------------------------------------------------------------------------
-
-
-def load_paddle_state(weights_path: Path) -> dict[str, Any]:
-    """Load a ``.pdparams`` Paddle checkpoint (Paddle >= 2.5)."""
-    try:
-        import paddle  # type: ignore[import-not-found]
-    except ImportError as exc:
-        sys.exit(
-            "ERROR: paddlepaddle is required to read .pdparams files. "
-            "Install conversion extras: pip install torchocr[convert]\n"
-            f"  ({type(exc).__name__}: {exc})"
-        )
-    if not weights_path.is_file():
-        sys.exit(f"ERROR: {weights_path} does not exist.")
-    return paddle.load(str(weights_path))
 
 
 # ---------------------------------------------------------------------------
@@ -189,7 +167,7 @@ def main() -> None:
         "--paddle-weights",
         type=Path,
         required=True,
-        help="Path to the Paddle .pdparams (or best_accuracy prefix without extension).",
+        help="Path to the Paddle .pdparams file.",
     )
     parser.add_argument(
         "--output",
