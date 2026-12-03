@@ -5,7 +5,8 @@ outside a-z (accents, cedilla, ligatures) are drawn, with a fixed seed, from a F
 ``wfrench`` package installs ``/usr/share/dict/french``). Each is printed in black on white at a random
 size in a random font, then read by the recognizer. Accuracy is case-sensitive and accent-sensitive
 (``word_accuracy``); ``without_accents`` compares the same answers with accents removed, which separates
-"read the letters" from "wrote the accents". No model was trained on these renderings. Example::
+"read the letters" from "wrote the accents". Each model uses the decoder its weights declare
+(``--decoder auto``). No model was trained on these renderings. Example::
 
     python references/recognition/french_accents.py --weights SVTRLCNet_Small_Weights.PPOCR_V6
 """
@@ -22,7 +23,13 @@ from PIL import Image, ImageDraw, ImageFont
 from torchocr import load_charset
 from torchocr.decoders import build_decoder
 from torchocr.metrics import RecognitionAccuracy
-from torchocr.models import CRNN, SVTRLCNet, SVTRLCNet_Medium_Weights, SVTRLCNet_Small_Weights, get_weight
+from torchocr.models import (
+    CRNN,
+    SVTRLCNet,
+    SVTRLCNet_Medium_Weights,
+    SVTRLCNet_Small_Weights,
+    get_weight,
+)
 
 FONTS = [
     "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
@@ -39,7 +46,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--wordlist", default="/usr/share/dict/french")
     parser.add_argument("--words", type=int, default=2000)
     parser.add_argument("--seed", type=int, default=0)
-    parser.add_argument("--decoder", default="greedy", choices=["auto", "greedy", "beam"])
+    parser.add_argument("--decoder", default="auto", choices=["auto", "greedy", "beam"])
     parser.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
     return parser.parse_args()
 

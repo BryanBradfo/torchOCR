@@ -127,6 +127,8 @@ def test_list_models():
         "dbnet_resnet18",
         "dbnet_resnet18_vd",
         "pp_lcnet_x1_0",
+        "svtr_lcnet_v4_medium",
+        "svtr_lcnet_v4_small",
     ]
 
 

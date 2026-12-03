@@ -18,14 +18,15 @@ doc.text        # list[str], one per text region, in reading order
 ## Results
 
 Every published checkpoint is scored on public test sets, with the script that reproduces the number
-(`references/`). Scores below are for the scene-text detector and recognizer of the
+(`references/`). Scores below are for the scene-text detector and the PP-OCRv6 recognizer of the
 [Quickstart](#quickstart). End to end, a word counts only when it is both found and read correctly:
 
 | Test set | What it contains | End to end | Detection (hmean) | Recognition (word accuracy) |
 | --- | --- | --- | --- | --- |
-| [ICDAR-2015](https://rrc.cvc.uab.es/?ch=4) | street photos, small blurry words | 0.665 | 0.809 | 0.799 |
-| [Total-Text](https://github.com/cs-chan/Total-Text-Dataset) | curved text | 0.585 | 0.696 | 0.819 |
-| [FUNSD](https://guillaumejaume.github.io/FUNSD/) | scanned forms | 0.722 | 0.826 | |
+| [ICDAR-2015](https://rrc.cvc.uab.es/?ch=4) | street photos, small blurry words | 0.704 | 0.809 | 0.862 |
+| [Total-Text](https://github.com/cs-chan/Total-Text-Dataset) | curved text | 0.609 | 0.696 | 0.878 |
+| [FUNSD](https://guillaumejaume.github.io/FUNSD/) | scanned forms | 0.758 | 0.826 | |
+| French words with accents | printed, five fonts | | | 0.995 |
 
 About 60 ms per street image on a laptop GPU. Per-checkpoint numbers, protocols and known limits are in
 [Benchmarks](#benchmarks) and in each checkpoint's `weights.meta`.
@@ -50,7 +51,8 @@ trained, and several of ours are converted from PaddleOCR.
   augmentation on `torchvision.transforms.v2`.
 - **Nothing happens at import.** No network calls, no global state, no monkey-patching.
 
-Current scope: printed text in Latin script and Chinese, on photos and document pages. Not covered:
+Current scope: printed text in Chinese, Japanese, English and 46 other Latin-script languages (accents
+included), on photos and document pages. Not covered:
 handwriting, layout analysis and table structure.
 
 ## Installation
@@ -78,9 +80,9 @@ from torchocr import OCRPipeline, load_image
 
 pipeline = OCRPipeline.from_pretrained(
     detector_weights="DBNet_ResNet18_VD_Weights.ICDAR2015",           # scene text, English
-    recognizer_weights="CRNN_ResNet34_VD_Weights.MJSYNTH_ICDAR2015_TOTALTEXT_MLT19",  # Latin scene text
-    device="cuda",                                                      # or "cpu" (~4 s/page)
-    min_text_score=0.8,                                                 # drop unreadable regions
+    recognizer_weights="SVTRLCNet_Medium_Weights.PPOCR_V6",           # 50 languages, accents included
+    device="cuda",                                                      # or "cpu"
+    min_text_score=0.9,                                                 # drop unreadable regions
 )
 doc = pipeline(load_image("photo.jpg"))
 doc.text        # list[str], one per region, in reading order
@@ -90,10 +92,11 @@ doc.scores      # (K,) recognition confidence
 
 Each stage brings its own preprocessing (`weights.transforms()`), post-processing
 (`weights.meta["postprocess"]`), charset (`weights.meta["charset"]`) and decoder
-(`weights.meta["decoder"]`: here CTC beam search with a character language model, downloaded on first
-use); words are rectified out of the original-resolution image with `torchocr.ops.crop_quads`. The defaults
-(`from_pretrained()` with no arguments) pair the multilingual PP-OCRv3 detector with the
-Chinese + English recognizer, suited to documents.
+(`weights.meta["decoder"]`, greedy CTC unless the weights declare a beam search with a character language
+model); words are rectified out of the original-resolution image with `torchocr.ops.crop_quads`. The
+defaults (`from_pretrained()` with no arguments) pair the multilingual PP-OCRv3 detector with the PP-OCRv6
+medium recognizer, suited to documents; both are Apache-2.0, unlike the scene-text detector above, which
+torchocr fine-tuned on ICDAR-2015 and releases for research use.
 
 ### Pages scanned sideways or upside down
 
@@ -124,7 +127,7 @@ import torch
 from torchocr import DBPostProcessor, load_charset
 from torchocr.decoders import build_decoder
 from torchocr.io import load_image
-from torchocr.models import CRNN, DBNet, CRNN_ResNet34_VD_Weights, DBNet_ResNet18_VD_Weights
+from torchocr.models import DBNet, DBNet_ResNet18_VD_Weights, SVTRLCNet, SVTRLCNet_Medium_Weights
 from torchocr.ops import crop_quads
 
 image = load_image("photo.jpg")                                   # (3, H, W) uint8 RGB
@@ -137,14 +140,14 @@ with torch.no_grad():
 quads = DBPostProcessor(**det_weights.meta["postprocess"]).quadrilaterals(detection)[0]  # (K, 4, 2)
 quads = quads * torch.tensor([image.shape[2] / batch.shape[3], image.shape[1] / batch.shape[2]])
 
-rec_weights = CRNN_ResNet34_VD_Weights.MJSYNTH_ICDAR2015_TOTALTEXT_MLT19
-recognizer = CRNN(weights=rec_weights).eval()
+rec_weights = SVTRLCNet_Medium_Weights.PPOCR_V6
+recognizer = SVTRLCNet(weights=rec_weights).eval()
 page = rec_weights.transforms().normalize(image)[None].float()
-crops, _ = crop_quads(page, quads, torch.zeros(len(quads), dtype=torch.long), height=32, max_width=320)
+crops, _ = crop_quads(page, quads, torch.zeros(len(quads), dtype=torch.long), height=48, max_width=320)
 with torch.no_grad():
     logits = recognizer(crops)                                    # (T, K, num_classes), CTC-ready
 charset = load_charset(rec_weights.meta["charset"], rec_weights.meta["num_classes"])
-texts = build_decoder(rec_weights, charset)(logits)               # beam search + character LM
+texts = build_decoder(rec_weights, charset)(logits)               # the decoder the weights declare
 ```
 
 ### Augmenting text polygons with `torchvision.transforms.v2`
@@ -196,14 +199,15 @@ operations); published metrics are measured in eager mode.
 | Component | Module | What it is |
 | --- | --- | --- |
 | `DBNet` | `torchocr.models` | Differentiable Binarization detector: ResNet-18-VD + FPN or MobileNetV3-large ×0.5 + RSEFPN backbone, probability and threshold heads. Returns a typed `DBNetOutput`. |
+| `SVTRLCNet` | `torchocr.models` | PaddleOCR's PP-OCRv6 line recognizer: PP-LCNetV4 CNN, two transformer layers, linear classifier over 18708 characters. Returns CTC logits `(T, B, num_classes)`. |
 | `CRNN` | `torchocr.models` | Convolutional recurrent recognizer: ResNet-34-VD (or VGG-style) CNN, two bidirectional LSTMs, linear classifier. Returns CTC logits `(T, B, num_classes)`. |
 | `DBPostProcessor` | `torchocr` | Probability map → rotated word quads in reading order. |
 | `CTCGreedyDecoder`, `CTCBeamDecoder`, `CharNGramLM` | `torchocr.decoders` | CTC decoding, optionally fused with a character language model. |
 | `PPLCNet`, `PageOrientation` | `torchocr.models`, `torchocr` | 4-way page-orientation classifier (PP-LCNet x1.0) and the step that sets pages upright before detection. |
 | `OCRPipeline`, `DocumentTensor` | `torchocr` | Composition of the stages; a dataclass holding the input image, texts, quads, boxes and confidences. |
 
-Both models enforce their input contracts at runtime (`DBNet`: `(B, 3, H, W)` with `H, W ≡ 0 (mod 32)`;
-`CRNN`: `(B, 3, 32, W)`) and raise `ValueError` with the offending shape.
+Every model enforces its input contract at runtime (`DBNet`: `(B, 3, H, W)` with `H, W ≡ 0 (mod 32)`;
+`SVTRLCNet`: `(B, 3, 48, W)`; `CRNN`: `(B, 3, 32, W)`) and raises `ValueError` with the offending shape.
 
 ## Benchmarks
 
@@ -216,24 +220,32 @@ thresholds are chosen on training splits only.
 | `DBNet_MobileNetV3_Large_05_Weights.ICDAR2015` (trained by torchocr, 0.6 M params) | 0.734 | | |
 | `DBNet_MobileNetV3_Large_05_Weights.PPOCR_V3_EN` (converted, line-level) | 0.441 | | 0.180 |
 
-| Recognition (word accuracy on ground-truth words) | ICDAR-2015 | Total-Text |
-| --- | --- | --- |
-| `CRNN_ResNet34_VD_Weights.MJSYNTH_ICDAR2015_TOTALTEXT_MLT19` + beam search & char LM | **0.799** | **0.819** |
-| `CRNN_ResNet34_VD_Weights.ICDAR2015_TOTALTEXT_MLT19` + beam search & char LM | 0.791 | 0.802 |
-| `CRNN_ResNet34_VD_Weights.ICDAR2015` (greedy) | 0.738 | |
-| `CRNN_ResNet34_VD_Weights.PPOCR_SERVER_V2` (converted, greedy) | 0.665 | 0.701 |
+| Recognition (word accuracy on ground-truth words) | ICDAR-2015 | Total-Text | French accented words | CPU per word |
+| --- | --- | --- | --- | --- |
+| `SVTRLCNet_Medium_Weights.PPOCR_V6` (converted, 19.2 M params, greedy) | **0.862** | **0.878** | 0.995 | 47 ms |
+| `SVTRLCNet_Small_Weights.PPOCR_V6` (converted, 5.3 M params, greedy) | 0.832 | 0.860 | **0.996** | **13 ms** |
+| `CRNN_ResNet34_VD_Weights.MJSYNTH_ICDAR2015_TOTALTEXT_MLT19` (27.9 M) + beam search & char LM | 0.799 | 0.819 | 0.705 | 55 ms |
+| `CRNN_ResNet34_VD_Weights.ICDAR2015_TOTALTEXT_MLT19` + beam search & char LM | 0.791 | 0.802 | 0.732 | |
+| `CRNN_ResNet34_VD_Weights.ICDAR2015` (greedy) | 0.738 | | 0.025 | |
+| `CRNN_ResNet34_VD_Weights.PPOCR_SERVER_V2` (converted, greedy) | 0.665 | 0.701 | 0.040 | |
+
+French accented words: 2000 words from a French word list printed in five fonts, case- and accent-sensitive
+(`references/recognition/french_accents.py`); the CRNN charset cannot write `â ç ê ë î ï ô ö ù û`. CPU time:
+batches of 32 crops, 4 threads, model only. PaddleOCR does not publish the PP-OCRv6 training data, so
+overlap with these test sets cannot be ruled out.
 
 End to end (`OCRPipeline`, image → text; a word counts when detected *and* read correctly,
-case-insensitive, generic vocabulary; `references/end2end/evaluate.py`), with the two bold models and
-`min_text_score=0.8`: **0.665** on ICDAR-2015 (0.219 with the converted PaddleOCR weights), **0.585** on
-Total-Text and **0.722** on FUNSD scanned forms; ~60 ms per street image on a laptop GPU.
+case-insensitive, generic vocabulary; `references/end2end/evaluate.py`), with the bold detector, the
+PP-OCRv6 medium recognizer and `min_text_score=0.9` (chosen on ICDAR-2015 *training* images): **0.704** on
+ICDAR-2015, **0.609** on Total-Text and **0.758** on FUNSD scanned forms. The small recognizer scores 0.690,
+0.601 and 0.750; the v0.5 pipeline (fine-tuned CRNN with beam search) 0.665, 0.585 and 0.722.
 
 `weights.meta` documents each checkpoint's provenance, license, preprocessing and known limits.
 
 ## Roadmap
 
-- **Recognition**: a stronger Latin recognizer (PP-OCR SVTR conversion), accented characters, an attention/transformer recognizer.
-- **Detection**: detectors pre-trained on SynthText and fine-tuned on curved text (Total-Text is the weakest benchmark).
+- **Detection**: the PP-OCRv6 detector, and detectors fine-tuned on curved text (Total-Text is the weakest benchmark).
+- **Recognition**: fine-tuning PP-OCRv6 on your own lines with `references/recognition/train.py`; lines wider than 320 px without squeezing.
 - **Deployment**: `torch.ao` quantization and ONNX / `torch.export` packaging of both models.
 - **1.0**: a frozen public API with a deprecation policy.
 
@@ -260,5 +272,5 @@ Issues and PRs welcome. Each model in `src/torchocr/models/` documents its shape
 ## License
 
 The code is BSD 3-Clause, see [`LICENSE`](LICENSE). Pretrained weights carry their own license, given in
-`weights.meta["license"]`: Apache-2.0 for the PaddleOCR conversions, research use only for the checkpoints
+`weights.meta["license"]`: Apache-2.0 for the PaddleOCR conversions (including the default pipeline), research use only for the checkpoints
 torchocr fine-tuned on academic datasets (ICDAR-2015, Total-Text, MLT-2019, MJSynth). Third-party work is acknowledged in [`CREDITS.md`](CREDITS.md).

@@ -7,6 +7,38 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+PaddleOCR's PP-OCRv6 recognizers, converted to PyTorch, become the default. One model reads 50 languages
+with their accents, and with the same detector the pipeline gets better on every test set:
+
+| End to end (hmean) | ICDAR-2015 | Total-Text | FUNSD |
+| --- | --- | --- | --- |
+| v0.5 (fine-tuned CRNN, beam search + character LM) | 0.665 | 0.585 | 0.722 |
+| PP-OCRv6 small (5.3 M parameters) | 0.690 | 0.601 | 0.750 |
+| PP-OCRv6 medium (19.2 M parameters) | **0.704** | **0.609** | **0.758** |
+
+`min_text_score=0.9` for PP-OCRv6 was chosen on ICDAR-2015 training images, as 0.8 was for the CRNN.
+
+### Added
+
+- `SVTRLCNet`, PaddleOCR's PP-OCRv6 text-line recognizer (PP-LCNetV4 CNN, light SVTR encoder, CTC), with
+  `SVTRLCNet_Small_Weights.PPOCR_V6` and `SVTRLCNet_Medium_Weights.PPOCR_V6` (Apache-2.0) and the builders
+  `svtr_lcnet_v4_small` / `svtr_lcnet_v4_medium`. Word accuracy on ground-truth words: 0.832 / 0.862 on
+  ICDAR-2015 and 0.860 / 0.878 on Total-Text, against 0.799 and 0.819 for the best CRNN. Outputs match
+  PaddleOCR2Pytorch's port to within 2e-6. `scripts/convert_paddle_svtr.py` converts the PaddleOCR
+  checkpoints and drops their training-only attention head.
+- `PPLCNetV4` backbone (`torchocr.models.backbones`) and the `ppocrv6` charset (18708 characters: Chinese,
+  Japanese, and the letters and accents of 46 Latin-script languages).
+- `references/recognition/french_accents.py`: 2000 French accented words printed in five fonts. PP-OCRv6
+  reads 0.995 of them exactly; the CRNNs at most 0.732, since their charset cannot write `â ç ê ë î ï ô ö ù û`.
+- `references/end2end/evaluate.py --sweep`: score several `min_text_score` values in one pass.
+
+### Changed
+
+- `OCRPipeline.from_pretrained()` now uses `SVTRLCNet_Medium_Weights.PPOCR_V6` as its default recognizer
+  (was `CRNN_ResNet34_VD_Weights.PPOCR_SERVER_V2`). With the default PP-OCRv3 detector, the default
+  pipeline is Apache-2.0 throughout.
+- `OCRPipeline` accepts recognizer crops of any height (it required 32); each model checks its own input.
+
 ### Removed
 
 - The `convert` extra (`paddlepaddle`). All the `scripts/convert_paddle_*.py` converters now read

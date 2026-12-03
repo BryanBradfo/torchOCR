@@ -48,6 +48,7 @@ class CRNN_ResNet34_VD_Weights(WeightsEnum):
             "languages": ["ch", "en"],
             "_metrics": {
                 "ICDAR2015-test-gt-quads": {"word_accuracy": 0.6649, "char_error_rate": 0.1333},
+                "FrenchAccents-synthetic": {"word_accuracy": 0.0395},
             },
             "_docs": (
                 "Chinese + English line recognizer (CTC, 6623 characters + blank) trained by "
@@ -77,6 +78,7 @@ class CRNN_ResNet34_VD_Weights(WeightsEnum):
             "languages": ["en"],
             "_metrics": {
                 "ICDAR2015-test-gt-quads": {"word_accuracy": 0.7376, "char_error_rate": 0.1010},
+                "FrenchAccents-synthetic": {"word_accuracy": 0.025},
             },
             "_docs": (
                 "Scene-text word recognizer (CTC). Same benchmark protocol as PPOCR_SERVER_V2: the 2077 "
@@ -114,6 +116,7 @@ class CRNN_ResNet34_VD_Weights(WeightsEnum):
             "_metrics": {
                 "ICDAR2015-test-gt-quads": {"word_accuracy": 0.7906, "char_error_rate": 0.0812},
                 "TotalText-test-gt-quads": {"word_accuracy": 0.8018, "char_error_rate": 0.0951},
+                "FrenchAccents-synthetic": {"word_accuracy": 0.7315},
             },
             "_docs": (
                 "Latin scene-text word recognizer. Decoded with CTC beam search (width 10) and a "
@@ -155,6 +158,7 @@ class CRNN_ResNet34_VD_Weights(WeightsEnum):
             "_metrics": {
                 "ICDAR2015-test-gt-quads": {"word_accuracy": 0.7987, "char_error_rate": 0.0789},
                 "TotalText-test-gt-quads": {"word_accuracy": 0.8190, "char_error_rate": 0.0924},
+                "FrenchAccents-synthetic": {"word_accuracy": 0.705},
             },
             "_docs": (
                 "Latin scene-text word recognizer, ICDAR2015_TOTALTEXT_MLT19 further trained with MJSynth "

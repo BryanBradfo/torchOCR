@@ -9,7 +9,14 @@ from torch.nn import functional as F
 
 from ..transforms import RecognitionPreset
 from .backbones.pp_lcnet_v4 import PPLCNetV4
-from .hub import BASE_URL, Weights, WeightsEnum, get_weight, load_weights, register_model
+from .hub import (
+    BASE_URL,
+    Weights,
+    WeightsEnum,
+    get_weight,
+    load_weights,
+    register_model,
+)
 
 ModelSize = Literal["small", "medium"]
 # Light SVTR encoder width and MLP ratio per model size (PaddleOCR's PP-OCRv6_*_rec.yml).
@@ -31,8 +38,22 @@ class SVTRLCNet_Small_Weights(WeightsEnum):
             "source": "PaddleOCR PP-OCRv6_small_rec, via scripts/convert_paddle_svtr.py",
             "license": "Apache-2.0",
             "languages": ["en", "fr", "de", "es", "it", "pt", "nl", "pl", "ch", "ja"],
-            "_metrics": {},
-            "_docs": "PP-OCRv6 small text-line recognizer.",
+            "_metrics": {
+                "ICDAR2015-test-gt-quads": {"word_accuracy": 0.832, "char_error_rate": 0.0563},
+                "TotalText-test-gt-quads": {"word_accuracy": 0.86, "char_error_rate": 0.0533},
+                "FrenchAccents-synthetic": {"word_accuracy": 0.9955},
+            },
+            "_docs": (
+                "Multilingual text-line recognizer (CTC, greedy decoding) trained by PaddleOCR, converted to PyTorch. "
+                "One model reads Chinese, Japanese, English and 46 Latin-script languages with their accents "
+                "(18708 characters). Word benchmarks: the alphanumeric care words of ICDAR-2015 and Total-Text test, "
+                "cropped with crop_quads on their ground-truth quads, case-insensitive (same protocol as the CRNN "
+                "weights). French accented words: 2000 words of a French word list printed in five fonts, case- and "
+                "accent-sensitive (references/recognition/french_accents.py); a clean-print check, not scene text. "
+                "PaddleOCR does not publish its training data, so overlap with these test sets cannot be ruled out. "
+                "Lines are resized to 48 px high and squeezed to at most 320 px wide. "
+                "Reproduce with references/recognition/evaluate.py."
+            ),
         },
     )
     DEFAULT = PPOCR_V6
@@ -53,8 +74,22 @@ class SVTRLCNet_Medium_Weights(WeightsEnum):
             "source": "PaddleOCR PP-OCRv6_medium_rec, via scripts/convert_paddle_svtr.py",
             "license": "Apache-2.0",
             "languages": ["en", "fr", "de", "es", "it", "pt", "nl", "pl", "ch", "ja"],
-            "_metrics": {},
-            "_docs": "PP-OCRv6 medium text-line recognizer.",
+            "_metrics": {
+                "ICDAR2015-test-gt-quads": {"word_accuracy": 0.8618, "char_error_rate": 0.0478},
+                "TotalText-test-gt-quads": {"word_accuracy": 0.8781, "char_error_rate": 0.0467},
+                "FrenchAccents-synthetic": {"word_accuracy": 0.9945},
+            },
+            "_docs": (
+                "Multilingual text-line recognizer (CTC, greedy decoding) trained by PaddleOCR, converted to PyTorch. "
+                "One model reads Chinese, Japanese, English and 46 Latin-script languages with their accents "
+                "(18708 characters). Word benchmarks: the alphanumeric care words of ICDAR-2015 and Total-Text test, "
+                "cropped with crop_quads on their ground-truth quads, case-insensitive (same protocol as the CRNN "
+                "weights). French accented words: 2000 words of a French word list printed in five fonts, case- and "
+                "accent-sensitive (references/recognition/french_accents.py); a clean-print check, not scene text. "
+                "PaddleOCR does not publish its training data, so overlap with these test sets cannot be ruled out. "
+                "Lines are resized to 48 px high and squeezed to at most 320 px wide. "
+                "Reproduce with references/recognition/evaluate.py."
+            ),
         },
     )
     DEFAULT = PPOCR_V6

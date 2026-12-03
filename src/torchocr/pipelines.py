@@ -142,7 +142,7 @@ class OCRPipeline:
             detector_weights: DBNet weights enum member or ``"Cls.NAME"``.
                 Default ``DBNet_MobileNetV3_Large_05_Weights.DEFAULT``.
             recognizer_weights: CRNN or SVTRLCNet weights enum member or ``"Cls.NAME"``.
-                Default ``CRNN_ResNet34_VD_Weights.DEFAULT``.
+                Default ``SVTRLCNet_Medium_Weights.DEFAULT`` (PP-OCRv6, 50 languages).
             device: Where to place both models. Default: CPU.
             decoder: ``"auto"`` uses the decoder declared in
                 ``recognizer_weights.meta["decoder"]`` (e.g. beam search with a
@@ -152,7 +152,7 @@ class OCRPipeline:
                 ``PageOrientation.from_pretrained()``. Default ``False``.
         """
         det_weights = _resolve(detector_weights, DBNet_MobileNetV3_Large_05_Weights)
-        rec_weights = _resolve(recognizer_weights, CRNN_ResNet34_VD_Weights)
+        rec_weights = _resolve(recognizer_weights, SVTRLCNet_Medium_Weights)
         detector = DBNet(weights=det_weights).eval().to(device)
         recognizer = _RECOGNIZERS[type(rec_weights)](weights=rec_weights).eval().to(device)
         charset = load_charset(rec_weights.meta["charset"], rec_weights.meta["num_classes"])
