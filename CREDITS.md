@@ -45,6 +45,16 @@ path adapts the following ideas from PaddleOCR2Pytorch:
   for inference and scores 0.422 vs 0.325 hmean on ICDAR-2015.
 - **Chinese charset file**: `src/torchocr/data/ppocr_keys_v1.txt`
   vendored verbatim from `pytorchocr/utils/ppocr_keys_v1.txt`.
+- **PP-OCRv6 recognizer** (`SVTRLCNet`): the PP-LCNetV4 block and stage
+  tables, the two-branch stem with Paddle's asymmetric "SAME" padding, the
+  re-parameterizable depthwise convolution, and the light SVTR encoder
+  (`pytorchocr/modeling/backbones/rec_lcnetv4.py`,
+  `pytorchocr/modeling/necks/rnn.py`,
+  `converter/ppocr_v6_rec_converter.py`,
+  `configs/rec/PP-OCRv6/`). torchocr's port matches PaddleOCR2Pytorch's
+  outputs to within 2e-6 on the converted small and medium weights.
+- **PP-OCRv6 charset file**: `src/torchocr/data/ppocrv6_dict.txt`, identical
+  to PaddleOCR's `ppocr/utils/dict/ppocrv6_dict.txt`.
 
 torchocr re-implements these in the torchvision idiom (typed
 dataclasses, modular composition, runtime shape contracts) rather

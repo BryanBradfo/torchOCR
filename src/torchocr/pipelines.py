@@ -8,7 +8,17 @@ from torch import Tensor, nn
 from .charsets import load_charset
 from .core.structures import DocumentTensor
 from .decoders import build_decoder
-from .models import CRNN, CRNN_ResNet34_VD_Weights, DBNet, DBNet_MobileNetV3_Large_05_Weights, WeightsEnum, get_weight
+from .models import (
+    CRNN,
+    CRNN_ResNet34_VD_Weights,
+    DBNet,
+    DBNet_MobileNetV3_Large_05_Weights,
+    SVTRLCNet,
+    SVTRLCNet_Medium_Weights,
+    SVTRLCNet_Small_Weights,
+    WeightsEnum,
+    get_weight,
+)
 from .models.detection import DBNetOutput
 from .ops import crop_quads, quad_to_box
 from .orientation import PageOrientation
@@ -17,6 +27,11 @@ from .transforms import RecognitionPreset
 
 
 _PostProcessor = Callable[[DBNetOutput], Tensor]
+_RECOGNIZERS: dict[type[WeightsEnum], type[nn.Module]] = {
+    CRNN_ResNet34_VD_Weights: CRNN,
+    SVTRLCNet_Small_Weights: SVTRLCNet,
+    SVTRLCNet_Medium_Weights: SVTRLCNet,
+}
 _Decoder = Callable[[Tensor], list[str]]
 
 
@@ -90,10 +105,8 @@ class OCRPipeline:
                 if recognizer_transforms is not None
                 else (32, 128)
             )
-        if crop_size[0] != 32:
-            raise ValueError(
-                f"crop_size height must equal 32 to match the CRNN contract; got {crop_size[0]}."
-            )
+        if crop_size[0] <= 0:
+            raise ValueError(f"crop_size height must be positive; got {crop_size[0]}.")
         if crop_size[1] <= 0 or crop_size[1] % 4:
             raise ValueError(
                 f"crop_size width must be a positive multiple of 4; got {crop_size[1]}."
@@ -128,7 +141,7 @@ class OCRPipeline:
         Args:
             detector_weights: DBNet weights enum member or ``"Cls.NAME"``.
                 Default ``DBNet_MobileNetV3_Large_05_Weights.DEFAULT``.
-            recognizer_weights: CRNN weights enum member or ``"Cls.NAME"``.
+            recognizer_weights: CRNN or SVTRLCNet weights enum member or ``"Cls.NAME"``.
                 Default ``CRNN_ResNet34_VD_Weights.DEFAULT``.
             device: Where to place both models. Default: CPU.
             decoder: ``"auto"`` uses the decoder declared in
@@ -141,7 +154,7 @@ class OCRPipeline:
         det_weights = _resolve(detector_weights, DBNet_MobileNetV3_Large_05_Weights)
         rec_weights = _resolve(recognizer_weights, CRNN_ResNet34_VD_Weights)
         detector = DBNet(weights=det_weights).eval().to(device)
-        recognizer = CRNN(weights=rec_weights).eval().to(device)
+        recognizer = _RECOGNIZERS[type(rec_weights)](weights=rec_weights).eval().to(device)
         charset = load_charset(rec_weights.meta["charset"], rec_weights.meta["num_classes"])
         return cls(
             detector,

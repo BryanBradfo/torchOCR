@@ -53,7 +53,7 @@ def test_pipeline_rejects_bad_crop_size(ascii_charset):
             recognizer,
             DBPostProcessor(),
             CTCGreedyDecoder(ascii_charset),
-            crop_size=(64, 128),  # height must be 32
+            crop_size=(32, 126),  # width must be a multiple of 4
         )
 
 

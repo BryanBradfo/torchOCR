@@ -17,6 +17,9 @@ from torchocr.models import (
     DBNet_ResNet18_VD_Weights,
     PPLCNet,
     PPLCNet_x1_0_Weights,
+    SVTRLCNet,
+    SVTRLCNet_Medium_Weights,
+    SVTRLCNet_Small_Weights,
     WeightsEnum,
     get_model,
     get_model_weights,
@@ -33,6 +36,8 @@ ALL_WEIGHTS = [
         DBNet_MobileNetV3_Large_05_Weights,
         CRNN_ResNet34_VD_Weights,
         PPLCNet_x1_0_Weights,
+        SVTRLCNet_Small_Weights,
+        SVTRLCNet_Medium_Weights,
     )
     for w in enum
 ]
@@ -44,6 +49,8 @@ def _architecture(weights: WeightsEnum) -> nn.Module:
         return DBNet(backbone=weights.meta["backbone"])
     if weights.meta["task"] == "page-orientation":
         return PPLCNet(num_classes=len(weights.meta["categories"]))
+    if isinstance(weights, (SVTRLCNet_Small_Weights, SVTRLCNet_Medium_Weights)):
+        return SVTRLCNet(num_classes=weights.meta["num_classes"], model_size=weights.meta["model_size"])
     return CRNN(num_classes=weights.meta["num_classes"], backbone=weights.meta["backbone"])
 
 
@@ -251,3 +258,12 @@ def test_pplcnet_takes_its_classes_from_weights(fake_download):
     assert model.fc.out_features == 4
     with pytest.raises(ValueError, match="4 classes"):
         PPLCNet(num_classes=2, weights="DEFAULT")
+
+
+def test_svtr_lcnet_takes_num_classes_and_size_from_weights(fake_download):
+    model = SVTRLCNet(weights="SVTRLCNet_Small_Weights.PPOCR_V6")
+    assert model.head.out_features == SVTRLCNet_Small_Weights.PPOCR_V6.meta["num_classes"]
+    with pytest.raises(ValueError, match="num_classes"):
+        SVTRLCNet(num_classes=97, weights="DEFAULT")
+    with pytest.raises(ValueError, match="num_classes is required"):
+        SVTRLCNet()

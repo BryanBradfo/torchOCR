@@ -10,7 +10,7 @@ import torch
 from torch.export import Dim, export
 from torch.fx import symbolic_trace
 
-from torchocr.models import CRNN, DBNet, PPLCNet
+from torchocr.models import CRNN, DBNet, PPLCNet, SVTRLCNet
 from torchocr.models.detection import DBNetOutput
 
 DETECTORS = ["resnet18", "resnet18_vd", "mobilenet_v3_large_05"]
@@ -121,3 +121,30 @@ def test_pplcnet_compiles_as_a_single_graph():
     model, images = PPLCNet().eval(), torch.randn(2, 3, 224, 224)
     compiled = torch.compile(model, backend="aot_eager", fullgraph=True)
     assert torch.allclose(compiled(images), model(images), atol=1e-5)
+
+
+# === SVTRLCNet (PP-OCRv6 recognizer) ===
+
+
+def _svtr() -> SVTRLCNet:
+    torch.manual_seed(0)
+    return SVTRLCNet(num_classes=97).eval()
+
+
+def test_svtr_lcnet_fx_trace():
+    model, lines = _svtr(), torch.randn(2, 3, 48, 160)
+    assert torch.allclose(symbolic_trace(model)(lines), model(lines), atol=1e-5)
+
+
+def test_svtr_lcnet_export_with_dynamic_batch():
+    model = _svtr()
+    program = export(model, (torch.randn(2, 3, 48, 320),), dynamic_shapes=({0: Dim("batch", min=1, max=512)},))
+    lines = torch.randn(7, 3, 48, 320)
+    assert torch.allclose(program.module()(lines), model(lines), atol=1e-5)
+
+
+def test_svtr_lcnet_compiles_as_a_single_graph():
+    torch._dynamo.reset()
+    model, lines = _svtr(), torch.randn(2, 3, 48, 160)
+    compiled = torch.compile(model, backend="aot_eager", fullgraph=True)
+    assert torch.allclose(compiled(lines), model(lines), atol=1e-5)
