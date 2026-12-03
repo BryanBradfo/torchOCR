@@ -11,27 +11,39 @@ End to end (image → text)
 
 A word counts when its detected region matches a ground-truth word (ICDAR IoU protocol, > 0.5)
 *and* is read correctly (case-insensitive, letters and digits, generic vocabulary). Pipeline:
-``DBNet_ResNet18_VD_Weights.ICDAR2015`` + ``CRNN_ResNet34_VD_Weights.MJSYNTH_ICDAR2015_TOTALTEXT_MLT19``
-with beam search and ``min_text_score=0.8``; ``references/end2end/evaluate.py``.
+``DBNet_ResNet18_VD_Weights.ICDAR2015`` and each recognizer below, with the ``min_text_score`` that
+maximizes end-to-end hmean on the ICDAR-2015 *training* images (0.8 for the CRNN, 0.9 for PP-OCRv6;
+``references/end2end/evaluate.py --split train --sweep``), then each test set scored once.
 
 .. list-table::
    :header-rows: 1
 
    * - Test set
-     - v0.3 recognizer
-     - MJSynth recognizer (current)
+     - v0.3 CRNN
+     - v0.4 CRNN (MJSynth)
+     - PP-OCRv6 small
+     - PP-OCRv6 medium
    * - ICDAR-2015 (incidental street scenes)
      - 0.649
-     - **0.665**
+     - 0.665
+     - 0.690
+     - **0.704**
    * - Total-Text (curved text)
      - 0.585
-     - **0.585**
+     - 0.585
+     - 0.601
+     - **0.609**
    * - FUNSD (scanned forms)
      - 0.715
-     - **0.722**
+     - 0.722
+     - 0.750
+     - **0.758**
 
-The v0.3 recognizer is ``CRNN_ResNet34_VD_Weights.ICDAR2015_TOTALTEXT_MLT19``; the current one is the
-same model trained further with MJSynth synthetic words mixed in.
+The CRNNs are ``CRNN_ResNet34_VD_Weights.ICDAR2015_TOTALTEXT_MLT19`` and
+``MJSYNTH_ICDAR2015_TOTALTEXT_MLT19``, fine-tuned by torchocr and decoded with beam search and a character
+language model. PP-OCRv6 is ``SVTRLCNet_Small_Weights.PPOCR_V6`` / ``SVTRLCNet_Medium_Weights.PPOCR_V6``,
+converted from PaddleOCR without fine-tuning and decoded greedily. PaddleOCR does not publish its training
+data, so overlap with these test sets cannot be ruled out.
 
 Per-model detection and recognition results are listed with each weights entry in
 :doc:`models`.
@@ -79,17 +91,21 @@ What the models are good at
 ---------------------------
 
 - **Latin-script scene text** (street signs, shop fronts, product labels) and **scanned
-  documents** in English and other Latin-script languages.
+  documents** in English and other Latin-script languages. The PP-OCRv6 recognizers write accented
+  letters (0.995 of 2000 printed French accented words, ``references/recognition/french_accents.py``)
+  and also read Chinese and Japanese.
 - Word-level output: the detector finds words, not lines; the recognizer reads one word per crop.
 
 Known limits
 ------------
 
-- **Chinese and other non-Latin scripts**: the torchocr fine-tunes were trained on Latin words
-  only. The converted ``PPOCR_*`` weights keep PaddleOCR's Chinese coverage but score far lower on
-  Latin benchmarks.
-- **Curved text** is read through a quadrilateral crop: end-to-end hmean is 0.585 on Total-Text
-  against 0.665 on the mostly straight ICDAR-2015.
+- **Scripts**: PP-OCRv6 covers Chinese, Japanese and Latin scripts only (no Arabic, Cyrillic,
+  Devanagari, Korean...). The torchocr CRNN fine-tunes were trained on Latin words only, and their
+  charset cannot write ``â ç ê ë î ï ô ö ù û``.
+- **Curved text** is read through a quadrilateral crop: end-to-end hmean is 0.609 on Total-Text
+  against 0.704 on the mostly straight ICDAR-2015.
+- **Long lines**: recognizer crops are squeezed to at most 320 pixels wide (as in PaddleOCR's training),
+  so a line much longer than six times its height is read squeezed.
 - **Documents**: the detector was trained on street scenes only. It still reaches 0.826
   detection hmean on FUNSD forms, but no checkpoint has seen a document during training.
 - **Handwriting, vertical text, other domains** have not been benchmarked. ``min_text_score``

@@ -29,7 +29,7 @@ image = load_image(ASSETS / "english_doc.jpg")
 # the pretrained pipeline so the example needs no dataset download.
 
 pipeline = OCRPipeline.from_pretrained(
-    "DBNet_ResNet18_VD_Weights.ICDAR2015", "CRNN_ResNet34_VD_Weights.MJSYNTH_ICDAR2015_TOTALTEXT_MLT19"
+    "DBNet_ResNet18_VD_Weights.ICDAR2015", "SVTRLCNet_Medium_Weights.PPOCR_V6"
 )
 document = pipeline(image)
 target = TextDetectionTarget(document.polygons, document.text, torch.zeros(len(document.text), dtype=torch.bool))

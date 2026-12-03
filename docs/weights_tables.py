@@ -17,6 +17,7 @@ COLUMNS = {
     "recognition": [
         ("ICDAR2015-test-gt-quads", "word_accuracy", "ICDAR-2015 word acc."),
         ("TotalText-test-gt-quads", "word_accuracy", "Total-Text word acc."),
+        ("FrenchAccents-synthetic", "word_accuracy", "French accented words"),
     ],
     "page-orientation": [
         ("DocLayNet-test", "accuracy", "DocLayNet accuracy"),

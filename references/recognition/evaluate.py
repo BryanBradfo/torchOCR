@@ -1,4 +1,4 @@
-"""Evaluate a CRNN checkpoint on ICDAR-2015 ground-truth word quads.
+"""Evaluate a recognizer checkpoint (CRNN or SVTRLCNet) on ICDAR-2015 ground-truth word quads.
 
 Crops every care word of the test split straight from the full image
 using its ground-truth quadrilateral, recognizes it, and reports
@@ -28,7 +28,7 @@ from torchocr.decoders import build_decoder
 from torchocr.datasets import ICDAR2015, TotalText
 from train import as_quad
 from torchocr.metrics import RecognitionAccuracy
-from torchocr.models import CRNN, get_weight
+from torchocr.models import CRNN, SVTRLCNet, SVTRLCNet_Medium_Weights, SVTRLCNet_Small_Weights, get_weight
 from torchocr.ops import crop_quads
 
 
@@ -50,7 +50,7 @@ def main() -> None:
     args = parse_args()
     device = torch.device(args.device)
     weights = get_weight(args.weights)
-    model = CRNN(weights=weights).eval().to(device)
+    model = (SVTRLCNet if isinstance(weights, (SVTRLCNet_Small_Weights, SVTRLCNet_Medium_Weights)) else CRNN)(weights=weights).eval().to(device)
     preset = weights.transforms()
     decoder = build_decoder(weights, load_charset(weights.meta["charset"], weights.meta["num_classes"]), args.decoder)
 

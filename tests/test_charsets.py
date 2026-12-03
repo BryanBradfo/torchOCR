@@ -1,4 +1,4 @@
-"""Charset loader for the PaddleOCR Chinese full charset."""
+"""Charset loaders: PaddleOCR's Chinese full charset and PP-OCRv6's multilingual one."""
 
 import pytest
 
@@ -43,3 +43,19 @@ def test_load_charset_by_meta_name():
     assert len(charset) == meta["num_classes"]
     with pytest.raises(ValueError, match="ppocr_keys_v1"):
         load_charset("latin", 97)
+
+
+def test_ppocrv6_charset_covers_latin_accents():
+    from torchocr import load_charset
+
+    charset = load_charset("ppocrv6", 18710)
+    assert charset[0] == BLANK_TOKEN and charset[-1] == " "
+    assert set("éèêëàâçùûüôœæÉÇŒßñãõąłşğ€") <= set(charset)
+    assert len(set(charset)) == len(charset)
+
+
+def test_ppocrv6_charset_must_match_the_model_exactly():
+    from torchocr import load_charset
+
+    with pytest.raises(ValueError, match="18710"):
+        load_charset("ppocrv6", 18711)
